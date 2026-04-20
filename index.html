@@ -3,323 +3,190 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NexTrade Pro | Professional Trading System</title>
+    <title>NexTrade Pro | Real-Time Marketplace</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/@lottiefiles/lottie-player@latest/dist/lottie-player.js"></script>
     <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
     <style>
         [x-cloak] { display: none !important; }
-        body { background-color: #050810; color: white; font-family: 'Plus Jakarta Sans', sans-serif; }
-        .glass { background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.08); }
-        .neon-border:focus { border-color: #22d3ee; box-shadow: 0 0 15px rgba(34, 211, 238, 0.2); }
-        .custom-gradient { background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%); }
+        body { background-color: #020617; color: white; font-family: 'Plus Jakarta Sans', sans-serif; }
+        .glass { background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .custom-gradient { background: linear-gradient(135deg, #22d3ee 0%, #2563eb 100%); }
+        .card-neon:hover { border-color: #22d3ee; box-shadow: 0 0 20px rgba(34, 211, 238, 0.15); }
     </style>
 </head>
-<body x-data="tradeSystem()" x-init="syncData()">
+<body x-data="tradeSystem()" x-init="initFirebase()">
 
-    <nav class="sticky top-0 z-50 glass px-8 py-4 flex justify-between items-center max-w-7xl mx-auto mt-6 rounded-3xl">
-        <div @click="page = 'home'" class="text-2xl font-extrabold text-cyan-400 cursor-pointer tracking-tighter italic">NEXT<span class="text-white">TRADE</span></div>
-
-        <div class="hidden md:flex space-x-10 font-semibold text-sm">
-            <button @click="page = 'home'" :class="page === 'home' ? 'text-cyan-400' : 'text-gray-400'" class="hover:text-white transition">ASOSIY</button>
-            <button @click="page = 'explore'" :class="page === 'explore' ? 'text-cyan-400' : 'text-gray-400'" class="hover:text-white transition">BOZOR</button>
+    <nav class="sticky top-0 z-50 glass px-6 py-4 flex justify-between items-center max-w-7xl mx-auto mt-4 rounded-3xl">
+        <div @click="page = 'home'" class="text-2xl font-black text-cyan-400 cursor-pointer tracking-tighter">NEXT<span class="text-white">TRADE</span></div>
+        
+        <div class="hidden md:flex space-x-8 font-bold text-xs tracking-widest">
+            <button @click="page = 'home'" :class="page === 'home' ? 'text-cyan-400' : 'text-gray-400'">ASOSIY</button>
+            <button @click="page = 'explore'" :class="page === 'explore' ? 'text-cyan-400' : 'text-gray-400'">BOZOR</button>
             <template x-if="currentUser">
-                <button @click="page = 'profile'" :class="page === 'profile' ? 'text-cyan-400' : 'text-gray-400'" class="hover:text-white transition">KABINET</button>
+                <button @click="page = 'profile'" :class="page === 'profile' ? 'text-cyan-400' : 'text-gray-400'">KABINET</button>
             </template>
         </div>
 
         <div>
             <template x-if="!currentUser">
-                <button @click="showModal = true" class="custom-gradient text-black px-8 py-2.5 rounded-xl font-bold hover:opacity-90 transition shadow-lg shadow-cyan-500/20">KIRISH</button>
+                <button @click="showAuth = true" class="custom-gradient text-black px-6 py-2 rounded-xl font-extrabold text-xs">KIRISH</button>
             </template>
             <template x-if="currentUser">
-                <div class="flex items-center gap-4 bg-white/5 px-4 py-2 rounded-2xl border border-white/5">
-                    <span class="text-xs font-bold text-cyan-400" x-text="currentUser.firstName.toUpperCase()"></span>
-                    <button @click="logout()" class="text-red-400 hover:text-red-300 text-xs font-bold border-l border-white/10 pl-4">CHIQISH</button>
+                <div class="flex items-center gap-4">
+                    <span class="text-xs font-bold text-cyan-400" x-text="currentUser.firstName"></span>
+                    <button @click="logout()" class="text-red-500 font-bold text-[10px] border border-red-500/20 px-2 py-1 rounded-lg">CHIQISH</button>
                 </div>
             </template>
         </div>
     </nav>
 
-    <div x-show="showModal" x-cloak class="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-md p-6">
-        <div @click.away="showModal = false" class="glass max-w-lg w-full p-10 rounded-[40px] shadow-2xl border border-white/10">
-            <div class="text-center mb-8">
-                <h2 class="text-3xl font-black mb-2">Ro'yxatdan o'tish</h2>
-                <p class="text-gray-400 text-sm">Ma'lumotlaringizni kiriting va savdoni boshlang</p>
-            </div>
-
+    <div x-show="showAuth" x-cloak class="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 backdrop-blur-sm p-6">
+        <div class="glass max-w-md w-full p-10 rounded-[40px]">
+            <h2 class="text-3xl font-black mb-6 text-center">Ro'yxatdan o'tish</h2>
             <div class="space-y-4">
-                <div class="grid grid-cols-2 gap-4">
-                    <input type="text" x-model="authForm.firstName" placeholder="Ism" class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl outline-none neon-border transition">
-                    <input type="text" x-model="authForm.lastName" placeholder="Familiya" class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl outline-none neon-border transition">
-                </div>
-                <input type="text" x-model="authForm.middleName" placeholder="Otasining ismi" class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl outline-none neon-border transition">
-
+                <input type="text" x-model="authForm.firstName" placeholder="Ism" class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl outline-none focus:border-cyan-500">
+                <input type="text" x-model="authForm.lastName" placeholder="Familiya" class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl outline-none focus:border-cyan-500">
                 <div class="relative">
-                    <span class="absolute left-4 top-4 text-gray-500 font-bold">+998</span>
-                    <input type="tel" x-model="authForm.phone" placeholder="901234567" class="w-full bg-white/5 border border-white/10 p-4 pl-16 rounded-2xl outline-none neon-border transition">
+                    <span class="absolute left-4 top-4 text-gray-500">+998</span>
+                    <input type="tel" x-model="authForm.phone" placeholder="901234567" class="w-full bg-white/5 border border-white/10 p-4 pl-16 rounded-2xl outline-none focus:border-cyan-500">
                 </div>
-
-                <template x-if="errorMsg">
-                    <p class="text-red-400 text-xs font-bold bg-red-400/10 p-3 rounded-lg" x-text="errorMsg"></p>
-                </template>
-
-                <button @click="register()" class="w-full custom-gradient text-black py-4 rounded-2xl font-black text-lg shadow-xl shadow-cyan-500/20 active:scale-95 transition">HISOB YARATISH</button>
+                <template x-if="errorMsg"><p class="text-red-400 text-xs font-bold" x-text="errorMsg"></p></template>
+                <button @click="login()" class="w-full custom-gradient text-black py-4 rounded-2xl font-black">DAVOM ETISH</button>
+                <button @click="showAuth = false" class="w-full text-gray-500 text-sm">Yopish</button>
             </div>
         </div>
     </div>
 
-    <main class="max-w-7xl mx-auto px-6 py-12">
-
-        <div x-show="page === 'home'" class="flex flex-col items-center text-center py-20">
-            <div class="inline-block px-4 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-xs font-bold mb-6 tracking-widest">NEXT GENERATION BARTER</div>
-            <h1 class="text-8xl font-black tracking-tighter leading-none mb-8">TRADE <br> <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-600 uppercase">Everything</span></h1>
-            <p class="text-gray-400 max-w-xl text-lg leading-relaxed mb-10">O'zbekistondagi ilk professional narsalar ayirboshlash platformasi. Xavfsiz, tezkor va mutlaqo qulay.</p>
-            <button @click="page = 'explore'" class="bg-white text-black px-12 py-5 rounded-2xl font-black text-lg hover:bg-cyan-400 transition">BOZORGA KIRISH</button>
-        </div>
-
-        <div x-show="page === 'explore'" x-cloak class="space-y-12">
-            <div class="flex flex-col md:flex-row justify-between items-center gap-6">
-                <h2 class="text-4xl font-black">Sotuvdagi mahsulotlar</h2>
-                <div class="flex bg-white/5 p-1.5 rounded-2xl border border-white/5">
-                    <button class="px-6 py-2 bg-cyan-500 text-black rounded-xl font-bold text-sm">Barchasi</button>
-                    <button class="px-6 py-2 text-gray-400 text-sm font-bold">Barter</button>
-                    <button class="px-6 py-2 text-gray-400 text-sm font-bold">Sotuv</button>
-                </div>
+    <main class="max-w-7xl mx-auto px-6 py-10">
+        
+        <div x-show="page === 'explore'" x-cloak class="space-y-10">
+            <div class="flex justify-between items-center">
+                <h2 class="text-4xl font-black uppercase italic">Bozor</h2>
+                <input type="text" x-model="search" placeholder="Qidiruv..." class="bg-white/5 border border-white/10 px-6 py-3 rounded-2xl outline-none focus:border-cyan-500 w-64">
             </div>
 
-            <template x-if="allProducts.length === 0">
-                <div class="text-center py-20 border border-dashed border-white/10 rounded-[40px]">
-                    <p class="text-gray-500 font-medium">Hozircha e'lonlar mavjud emas.</p>
-                </div>
-            </template>
-
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-10">
-                <template x-for="p in allProducts" :key="p.id">
-                    <div class="glass rounded-[35px] overflow-hidden hover:scale-[1.02] transition duration-500 border border-white/5">
-                        <div class="relative h-72 flex overflow-x-auto snap-x scrollbar-hide">
-                            <template x-for="img in p.images">
-                                <img :src="img" class="w-full h-full object-cover snap-center flex-shrink-0">
-                            </template>
-                            <div class="absolute top-4 left-4 bg-black/60 backdrop-blur px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest border border-white/10" x-text="p.type"></div>
-                        </div>
-                        <div class="p-8 space-y-6">
-                            <div>
-                                <h3 class="text-2xl font-extrabold mb-1" x-text="p.title"></h3>
-                                <p class="text-gray-500 text-sm line-clamp-2" x-text="p.desc"></p>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <template x-for="p in filteredProducts" :key="p.id">
+                    <div class="glass rounded-[35px] overflow-hidden card-neon transition duration-300">
+                        <img :src="p.image || 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=500'" class="h-64 w-full object-cover">
+                        <div class="p-8 space-y-4">
+                            <div class="flex justify-between items-start">
+                                <h3 class="text-xl font-bold" x-text="p.title"></h3>
+                                <span class="text-[10px] bg-cyan-500/10 text-cyan-400 px-2 py-1 rounded border border-cyan-500/20" x-text="p.type"></span>
                             </div>
-                            <div class="flex justify-between items-center">
+                            <p class="text-gray-500 text-sm line-clamp-2" x-text="p.desc"></p>
+                            <div class="flex justify-between items-center pt-4 border-t border-white/5">
                                 <span class="text-2xl font-black text-cyan-400" x-text="p.price"></span>
-                                <div class="text-right">
-                                    <p class="text-[10px] text-gray-500 font-bold uppercase">Sotuvchi</p>
-                                    <p class="text-xs font-bold" x-text="p.ownerName"></p>
-                                </div>
+                                <button @click="openChat(p)" class="bg-white/5 px-4 py-2 rounded-xl text-xs font-bold hover:bg-white/10">MUZOKARA</button>
                             </div>
-                            <button @click="openNegotiation(p)" class="w-full bg-white/5 border border-white/10 py-4 rounded-2xl font-bold hover:bg-white/10 transition">MUZOKARA</button>
                         </div>
                     </div>
                 </template>
             </div>
         </div>
 
-        <div x-show="page === 'profile'" x-cloak class="grid md:grid-cols-3 gap-12">
-            <aside class="md:col-span-1 space-y-6">
-                <div class="glass p-8 rounded-[40px] border-cyan-500/20">
-                    <div class="w-20 h-20 bg-gradient-to-tr from-cyan-400 to-blue-600 rounded-3xl flex items-center justify-center text-3xl font-black text-black mb-6 shadow-xl shadow-cyan-500/30">
-                        <span x-text="currentUser?.firstName[0]"></span>
-                    </div>
-                    <h2 class="text-3xl font-black mb-1" x-text="currentUser?.firstName + ' ' + currentUser?.lastName"></h2>
-                    <p class="text-gray-500 text-sm font-medium mb-6" x-text="currentUser?.middleName"></p>
-                    <div class="pt-6 border-t border-white/5">
-                        <p class="text-[10px] text-gray-500 font-black uppercase mb-1 tracking-widest">Bog'lanish</p>
-                        <p class="text-lg font-bold text-cyan-400" x-text="'+998 ' + currentUser?.phone"></p>
-                    </div>
-                </div>
-            </aside>
+        <div x-show="page === 'profile'" x-cloak class="grid md:grid-cols-3 gap-10">
+            <div class="glass p-8 rounded-[40px] h-fit">
+                <div class="w-20 h-20 custom-gradient rounded-3xl flex items-center justify-center text-3xl font-black text-black mb-6" x-text="currentUser?.firstName[0]"></div>
+                <h2 class="text-2xl font-extrabold" x-text="currentUser?.firstName + ' ' + currentUser?.lastName"></h2>
+                <p class="text-cyan-400 font-bold mt-2" x-text="'+998 ' + currentUser?.phone"></p>
+            </div>
 
-            <div class="md:col-span-2 space-y-10">
+            <div class="md:col-span-2 space-y-8">
                 <div class="glass p-10 rounded-[40px]">
-                    <h3 class="text-2xl font-black mb-8">Yangi mahsulot yuklash</h3>
-                    <div class="space-y-5">
-                        <div class="grid grid-cols-2 gap-4">
-                            <input type="text" x-model="productForm.title" placeholder="Mahsulot nomi" class="bg-white/5 border border-white/10 p-4 rounded-2xl outline-none focus:border-cyan-500">
-                            <select x-model="productForm.type" class="bg-white/5 border border-white/10 p-4 rounded-2xl outline-none focus:border-cyan-500 text-gray-400">
-                                <option value="Sotuv">Sotuv</option>
-                                <option value="Barter">Barter</option>
-                            </select>
-                        </div>
-                        <textarea x-model="productForm.desc" placeholder="Tavsif (holati, aybi bo'lsa yozing...)" class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl outline-none focus:border-cyan-500 h-32"></textarea>
-
-                        <div class="grid grid-cols-2 gap-4">
-                            <input type="text" x-model="productForm.price" placeholder="Narxi (masalan: 200$ yoki Almashuv)" class="bg-white/5 border border-white/10 p-4 rounded-2xl outline-none focus:border-cyan-500">
-                            <div class="bg-white/5 border border-white/10 p-4 rounded-2xl flex items-center justify-center relative">
-                                <span class="text-xs text-gray-400 font-bold" x-text="productForm.images.length > 0 ? 'Rasmlar tayyor' : 'Rasm yuklash (Min. 2)'"></span>
-                                <input type="file" multiple @change="simulateImageUpload($event)" class="absolute inset-0 opacity-0 cursor-pointer">
-                            </div>
-                        </div>
-
-                        <button @click="submitProduct()" class="w-full custom-gradient text-black py-5 rounded-2xl font-black shadow-lg shadow-cyan-500/20 active:scale-[0.98] transition">SAYTGA CHIQARISH</button>
+                    <h3 class="text-xl font-black mb-6">Mahsulot qo'shish</h3>
+                    <div class="grid grid-cols-2 gap-4 mb-4">
+                        <input type="text" x-model="pForm.title" placeholder="Nomi" class="bg-white/5 border border-white/10 p-4 rounded-2xl outline-none">
+                        <input type="text" x-model="pForm.price" placeholder="Narxi" class="bg-white/5 border border-white/10 p-4 rounded-2xl outline-none">
                     </div>
-                </div>
-
-                <div>
-                    <h3 class="text-xl font-black mb-6">Mening e'lonlarim</h3>
-                    <div class="grid grid-cols-2 gap-6">
-                        <template x-for="p in userProducts" :key="p.id">
-                            <div class="glass p-4 rounded-3xl flex gap-4 border border-white/5">
-                                <img :src="p.images[0]" class="w-20 h-20 rounded-2xl object-cover">
-                                <div class="flex flex-col justify-center">
-                                    <h4 class="font-bold text-sm" x-text="p.title"></h4>
-                                    <p class="text-cyan-400 font-black text-xs mt-1" x-text="p.price"></p>
-                                </div>
-                            </div>
-                        </template>
-                    </div>
+                    <textarea x-model="pForm.desc" placeholder="Tavsif..." class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl outline-none h-32 mb-4"></textarea>
+                    <button @click="saveProduct()" class="w-full custom-gradient text-black py-4 rounded-2xl font-black">YUKLASH</button>
                 </div>
             </div>
         </div>
     </main>
 
-    <div x-show="activeChat" x-cloak class="fixed inset-y-0 right-0 z-[100] w-full max-w-md p-4 flex">
-        <div @click.away="activeChat = null" class="glass w-full rounded-[40px] flex flex-col shadow-2xl overflow-hidden border-l border-cyan-500/20">
-            <div class="p-8 border-b border-white/5 flex justify-between items-center bg-white/5">
-                <div>
-                    <p class="text-[10px] text-cyan-400 font-black uppercase tracking-widest mb-1">Muzokara</p>
-                    <h3 class="text-xl font-black" x-text="activeChat?.title"></h3>
-                </div>
-                <button @click="activeChat = null" class="text-3xl text-gray-500 hover:text-white">&times;</button>
-            </div>
-
-            <div class="flex-1 p-8 overflow-y-auto space-y-6">
-                <div class="flex flex-col items-center text-center mb-8">
-                    <img :src="activeChat?.images[0]" class="w-32 h-32 rounded-3xl object-cover border-4 border-white/5 mb-4">
-                    <p class="text-xs text-gray-500 font-bold uppercase">Sotuvchi: <span class="text-white" x-text="activeChat?.ownerName"></span></p>
-                </div>
-                <div class="bg-cyan-500/10 border border-cyan-500/10 p-4 rounded-2xl rounded-tl-none text-sm leading-relaxed">
-                    Assalomu alaykum! Ushbu mahsulot yuzasidan muzokara boshlash uchun tizimdagi raqamga bog'laning yoki xabar qoldiring.
-                </div>
-            </div>
-
-            <div class="p-8 border-t border-white/5 bg-white/5 flex gap-3">
-                <input type="text" placeholder="Xabaringiz..." class="flex-1 bg-white/10 border border-white/10 p-4 rounded-2xl outline-none focus:border-cyan-500">
-                <button class="bg-cyan-500 text-black px-6 rounded-2xl font-bold transition hover:bg-cyan-400">></button>
-            </div>
-        </div>
-    </div>
-
     <script>
         function tradeSystem() {
             return {
                 page: 'home',
-                showModal: false,
+                showAuth: false,
                 currentUser: null,
-                activeChat: null,
+                search: '',
                 errorMsg: '',
-                authForm: { firstName: '', lastName: '', middleName: '', phone: '' },
-                productForm: { title: '', desc: '', price: '', type: 'Sotuv', images: [] },
-
+                authForm: { firstName: '', lastName: '', phone: '' },
+                pForm: { title: '', price: '', desc: '', type: 'Barter' },
                 allProducts: [],
-                allUsers: [], // "Ma'lumotlar bazasi"
+                db: null,
 
-                syncData() {
-                    this.allProducts = JSON.parse(localStorage.getItem('trade_products') || '[]');
-                    this.allUsers = JSON.parse(localStorage.getItem('trade_users') || '[]');
-                    const session = localStorage.getItem('trade_session');
+                initFirebase() {
+                    // DIQQAT: Bu Firebase Test bazasi. Real loyiha uchun o'zingizning kalitlaringizni qo'yasiz.
+                    const firebaseConfig = {
+                        databaseURL: "https://next-trade-uz-default-rtdb.firebaseio.com/" 
+                    };
+                    firebase.initializeApp(firebaseConfig);
+                    this.db = firebase.database();
+                    
+                    // Ma'lumotlarni real-vaqtda olish
+                    this.db.ref('products').on('value', (snapshot) => {
+                        const data = snapshot.val();
+                        this.allProducts = data ? Object.values(data) : [];
+                    });
+
+                    const session = localStorage.getItem('user');
                     if (session) this.currentUser = JSON.parse(session);
                 },
 
-                register() {
-                    this.errorMsg = '';
-
-                    if (!this.authForm.firstName || !this.authForm.phone) {
-                        this.errorMsg = "Ism va Telefon raqam majburiy!";
-                        return;
-                    }
-
-                    // Raqam bandligini tekshirish
-                    const userExists = this.allUsers.find(u => u.phone === this.authForm.phone && u.isActive === true);
-
-                    if (userExists) {
-                        this.errorMsg = "Bu raqam hozirda boshqa profil tomonidan ishlatilmoqda!";
-                        return;
-                    }
-
-                    // Yangi user yaratish yoki eskisini yangilash
-                    const newUser = { ...this.authForm, isActive: true };
-                    const userIdx = this.allUsers.findIndex(u => u.phone === this.authForm.phone);
-
-                    if (userIdx > -1) {
-                        this.allUsers[userIdx] = newUser;
-                    } else {
-                        this.allUsers.push(newUser);
-                    }
-
-                    localStorage.setItem('trade_users', JSON.stringify(this.allUsers));
-                    localStorage.setItem('trade_session', JSON.stringify(newUser));
-
-                    this.currentUser = newUser;
-                    this.showModal = false;
-                    this.page = 'profile';
-                    this.authForm = { firstName: '', lastName: '', middleName: '', phone: '' };
+                login() {
+                    if(!this.authForm.firstName || !this.authForm.phone) return;
+                    
+                    // Raqamni tekshirish (Firebase orqali)
+                    this.db.ref('users/' + this.authForm.phone).once('value', (snap) => {
+                        const user = snap.val();
+                        if (user && user.isOnline) {
+                            this.errorMsg = "Ushbu raqam band!";
+                        } else {
+                            const userData = { ...this.authForm, isOnline: true };
+                            this.db.ref('users/' + this.authForm.phone).set(userData);
+                            this.currentUser = userData;
+                            localStorage.setItem('user', JSON.stringify(userData));
+                            this.showAuth = false;
+                            this.page = 'explore';
+                        }
+                    });
                 },
 
                 logout() {
-                    // Raqamni bo'shatish
-                    const userIdx = this.allUsers.findIndex(u => u.phone === this.currentUser.phone);
-                    if (userIdx > -1) {
-                        this.allUsers[userIdx].isActive = false;
-                        localStorage.setItem('trade_users', JSON.stringify(this.allUsers));
-                    }
-
-                    localStorage.removeItem('trade_session');
+                    this.db.ref('users/' + this.currentUser.phone).update({ isOnline: false });
+                    localStorage.removeItem('user');
                     this.currentUser = null;
                     this.page = 'home';
                 },
 
-                simulateImageUpload(event) {
-                    if (event.target.files.length < 2) {
-                        alert("Iltimos, kamida 2 ta rasm yuklang!");
-                        return;
-                    }
-                    // Simulyatsiya uchun tayyor URL'lar
-                    this.productForm.images = [
-                        "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=800",
-                        "https://images.unsplash.com/photo-1592890288564-76628a30a657?auto=format&fit=crop&w=800"
-                    ];
-                },
-
-                submitProduct() {
-                    if (!this.productForm.title || this.productForm.images.length === 0) {
-                        alert("Barcha maydonlarni to'ldiring va rasm yuklang!");
-                        return;
-                    }
-
-                    const product = {
+                saveProduct() {
+                    if(!this.pForm.title) return;
+                    const newProd = {
                         id: Date.now(),
-                        ownerPhone: this.currentUser.phone,
-                        ownerName: this.currentUser.firstName,
-                        ...this.productForm
+                        owner: this.currentUser.firstName,
+                        phone: this.currentUser.phone,
+                        ...this.pForm
                     };
-
-                    this.allProducts.unshift(product);
-                    localStorage.setItem('trade_products', JSON.stringify(this.allProducts));
-
-                    this.productForm = { title: '', desc: '', price: '', type: 'Sotuv', images: [] };
-                    alert("Mahsulot muvaffaqiyatli yuklandi!");
+                    this.db.ref('products/' + newProd.id).set(newProd);
+                    this.pForm = { title: '', price: '', desc: '', type: 'Barter' };
+                    alert("Yuklandi!");
                     this.page = 'explore';
                 },
 
-                openNegotiation(product) {
-                    if (!this.currentUser) {
-                        this.showModal = true;
-                        return;
-                    }
-                    this.activeChat = product;
+                get filteredProducts() {
+                    return this.allProducts.filter(p => p.title.toLowerCase().includes(this.search.toLowerCase()));
                 },
 
-                get userProducts() {
-                    return this.allProducts.filter(p => p.ownerPhone === this.currentUser?.phone);
+                openChat(p) {
+                    alert("Sotuvchi bilan bog'lanish: +998" + p.phone);
                 }
             }
         }
